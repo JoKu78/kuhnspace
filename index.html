@@ -64,7 +64,7 @@ ol{padding-left:22px;color:var(--dim);columns:1}
 body.rock{--bg:#0a0505;--card:rgba(255,30,30,.07);--line:rgba(255,60,50,.35);--a:#ff2d20;--dim:#cdbcb8}
 body{transition:background .5s}
 .rock h1,.rock h2,.rock h3,.rock .role,.rock .hint,.rock .run div{font-family:Impact,"Arial Narrow","Roboto Condensed",sans-serif-condensed,sans-serif;text-transform:uppercase;font-weight:400}
-.rock h1{font-size:clamp(64px,15vw,170px);line-height:.95;color:#fff;transform:rotate(-3deg) skew(-6deg);text-shadow:5px 5px 0 var(--a),10px 10px 0 #000}
+.rock h1{font-size:clamp(50px,13vw,145px);line-height:.95;color:#fff;transform:rotate(-3deg) skew(-6deg);text-shadow:5px 5px 0 var(--a),10px 10px 0 #000}
 .rock .rule{width:min(360px,70%);height:8px;background:var(--a);margin:30px auto 16px;clip-path:polygon(0 30%,100% 0,97% 70%,3% 100%)}
 .rock .role{color:#fff;font-size:clamp(20px,4vw,34px);letter-spacing:6px}
 .rock h2{font-size:clamp(40px,7vw,64px);transform:rotate(-2deg)}
@@ -219,24 +219,40 @@ function size() {
   const d = devicePixelRatio || 1;
   w = innerWidth; h = innerHeight;
   sky.width = w * d; sky.height = h * d; g.setTransform(d, 0, 0, d, 0, 0);
-  stars = Array.from({length: Math.min(150, w * h / 9000)}, () => ({x: Math.random() * w, y: Math.random() * h,
-    vx: (Math.random() - .5) * .3, vy: (Math.random() - .5) * .3, s: Math.random() * 1.6 + .4}));
+  // As many points as the window needs, so that a large screen gets the same net as a small one.
+  stars = Array.from({length: Math.round(Math.min(550, w * h / 8000))}, () => ({x: Math.random() * w, y: Math.random() * h,
+    vx: (Math.random() - .5) * .45, vy: (Math.random() - .5) * .45, s: Math.random() * 1.8 + .7}));
   draw();
 }
 function draw() {
   g.clearRect(0, 0, w, h);
-  for (const [i, a] of stars.entries()) {
+  const rock = document.body.classList.contains('rock'), line = rock ? '255,45,32' : '120,170,235';
+  // Near the mouse the net is drawn towards it; the points themselves keep their way.
+  const seen = stars.map(a => {
     a.x = (a.x + a.vx + w) % w; a.y = (a.y + a.vy + h) % h;
-    g.fillStyle = 'rgba(200,215,240,.5)'; g.beginPath(); g.arc(a.x, a.y, a.s, 0, 7); g.fill();
-    for (const b of [...stars.slice(i + 1), mouse]) {
-      const far = Math.hypot(a.x - b.x, a.y - b.y), reach = b === mouse ? 190 : 110;
-      if (far < reach) { g.strokeStyle = document.body.classList.contains('rock') ? `rgba(255,45,32,${(1 - far / reach) * .6})` : `rgba(150,170,205,${(1 - far / reach) * .2})`; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+    const far = Math.hypot(mouse.x - a.x, mouse.y - a.y), pull = far < 260 ? (1 - far / 260) * .35 : 0;
+    return {x: a.x + (mouse.x - a.x) * pull, y: a.y + (mouse.y - a.y) * pull, s: a.s};
+  });
+  const link = (a, b, far, reach, strength) => {
+    g.strokeStyle = `rgba(${line},${(1 - far / reach) * strength})`;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  };
+  g.fillStyle = 'rgba(205,220,245,.75)';
+  for (let i = 0; i < seen.length; i++) {
+    const a = seen[i];
+    g.beginPath(); g.arc(a.x, a.y, a.s, 0, 7); g.fill();
+    for (let j = i + 1; j < seen.length; j++) {
+      const b = seen[j], dx = a.x - b.x, dy = a.y - b.y;
+      if (dx * dx + dy * dy < 14400) link(a, b, Math.hypot(dx, dy), 120, rock ? .7 : .42);
     }
+    const near = Math.hypot(a.x - mouse.x, a.y - mouse.y);
+    if (near < 230) link(a, mouse, near, 230, rock ? .9 : .7);
   }
 }
 function loop() { draw(); requestAnimationFrame(loop); }
 addEventListener('resize', size);
 addEventListener('pointermove', e => mouse = {x: e.clientX, y: e.clientY});
+document.documentElement.addEventListener('pointerleave', () => mouse = {x: -999, y: -999});
 size();
 if (!calm) loop();
 </script>
